@@ -1,0 +1,53 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack newest ShakeFall zip
+        run: |
+          ls -la
+          best=""; bestv=-1
+          for f in ShakeFall*.zip; do
+            [ -f "$f" ] || continue
+            v=$(echo "$f" | grep -oE '[0-9]+' | head -1 || true)
+            v=${v:-0}
+            if [ "$v" -gt "$bestv" ]; then bestv=$v; best="$f"; fi
+          done
+          if [ -z "$best" ]; then echo "No ShakeFall*.zip in the repository root"; exit 1; fi
+          echo "Using $best"
+          mkdir -p src
+          unzip -q "$best" -d src
+          ls src
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Prepare Android SDK
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-34" "build-tools;34.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          build-root-directory: src
+
+      - name: Build debug APK
+        working-directory: src
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShakeFall-v5-apk
+          path: src/app/build/outputs/apk/debug/*.apk
