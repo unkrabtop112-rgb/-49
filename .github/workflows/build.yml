@@ -49,5 +49,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ShakeFall-v5-apk
+          name: ShakeFall-apk-run${{ github.run_number }}
           path: src/app/build/outputs/apk/debug/*.apk
